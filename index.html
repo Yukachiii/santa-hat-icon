@@ -146,6 +146,18 @@
     padding: 12px 14px;
   }
   .primary:hover { background: var(--red-dark); }
+  .x-share {
+    display: block;
+    text-align: center;
+    text-decoration: none;
+    font-weight: 700;
+    background: #14171a;
+    color: #fff;
+    border-radius: 10px;
+    padding: 10px 14px;
+  }
+  .x-share:hover { background: #000; }
+  .x-share:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 
   .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
   .swatch {
@@ -235,6 +247,8 @@
 
     <button type="button" class="primary" id="download">⬇ PNGで保存</button>
     <button type="button" id="share" hidden>📤 共有・写真に保存</button>
+    <a class="x-share" id="xshare" target="_blank" rel="noopener">X でシェアする</a>
+    <p class="sub">保存した画像は、開いた投稿画面で添付してね</p>
     <p class="note">画像はお使いのブラウザの中だけで処理され、どこにも送信されません。保存される画像は 800×800px の正方形です（丸型ガイドは保存されません）。右下の角には、X で丸く切り抜かれると隠れる位置に小さくコピーライトが入ります。</p>
   </section>
 </main>
@@ -721,6 +735,14 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+
+  // X の投稿画面を定型文つきで開く（画像は投稿画面で自分で添付する）
+  const SITE_URL = 'https://yukachiii.github.io/santa-hat-icon/';
+  const SHARE_TEXT = 'このサイトでサンタ帽を被せました！';
+  const SHARE_TAGS = 'サンタ帽メーカー';
+  $('xshare').href = 'https://x.com/intent/post?' + new URLSearchParams({
+    text: SHARE_TEXT, url: SITE_URL, hashtags: SHARE_TAGS,
   });
 
   // スマホ向け：共有シートから写真アプリに保存できるように
