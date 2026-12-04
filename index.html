@@ -235,7 +235,7 @@
 
     <button type="button" class="primary" id="download">⬇ PNGで保存</button>
     <button type="button" id="share" hidden>📤 共有・写真に保存</button>
-    <p class="note">画像はお使いのブラウザの中だけで処理され、どこにも送信されません。保存される画像は 800×800px の正方形です（丸型ガイドは保存されません）。</p>
+    <p class="note">画像はお使いのブラウザの中だけで処理され、どこにも送信されません。保存される画像は 800×800px の正方形です（丸型ガイドは保存されません）。右下の角には、X で丸く切り抜かれると隠れる位置に小さくコピーライトが入ります。</p>
   </section>
 </main>
 
@@ -438,6 +438,32 @@
     return { x: hat.x + lx * cos - ly * sin, y: hat.y + lx * sin + ly * cos };
   }
 
+  // ---------- コピーライト ----------
+  // X のアイコンは丸く切り抜かれるので、四角の右下の角（円の外）に入れておく
+  const COPYRIGHT = '© 2026 Yukachiii';
+  const CR_MARGIN = 12;
+  function drawCopyright(c) {
+    const right = SIZE - CR_MARGIN, bottom = SIZE - CR_MARGIN;
+    const r = SIZE / 2 + 6;                  // 円より少し外側まで避ける
+    let size = 22, w;
+    c.save();
+    c.textAlign = 'right';
+    c.textBaseline = 'bottom';
+    for (; size > 10; size--) {
+      c.font = `600 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      w = c.measureText(COPYRIGHT).width;
+      // 文字の左上の角が円の外にあればOK
+      if (Math.hypot(right - w - SIZE / 2, bottom - size - SIZE / 2) > r) break;
+    }
+    c.lineJoin = 'round';
+    c.lineWidth = Math.max(2, size * 0.18);
+    c.strokeStyle = 'rgba(0, 0, 0, .45)';
+    c.strokeText(COPYRIGHT, right, bottom);
+    c.fillStyle = 'rgba(255, 255, 255, .92)';
+    c.fillText(COPYRIGHT, right, bottom);
+    c.restore();
+  }
+
   function render(c = ctx, ui = true) {
     c.clearRect(0, 0, SIZE, SIZE);
     if (photo) {
@@ -458,6 +484,8 @@
     c.shadowOffsetY = 6;
     if (hatImg.complete && hatImg.naturalWidth) c.drawImage(hatImg, -w / 2, -h / 2, w, h);
     c.restore();
+
+    drawCopyright(c);
 
     if (!ui) return;
 
