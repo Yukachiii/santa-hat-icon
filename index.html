@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>サンタ帽アイコンメーカー</title>
+<meta name="description" content="SNSのアイコンにサンタ帽をかぶせて、クリスマス仕様のアイコンが作れます。画像はブラウザの中だけで処理されます。">
+<style>
+  :root {
+    --bg: #fbf6ef;
+    --card: #ffffff;
+    --ink: #2a2a33;
+    --muted: #6d6a75;
+    --red: #c8283a;
+    --red-dark: #9e1b2a;
+    --green: #2f7d4a;
+    --line: #e8e1d6;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle at 10% 0%, #fde8e8 0, transparent 40%),
+      radial-gradient(circle at 95% 10%, #e3f1e7 0, transparent 35%),
+      var(--bg);
+    min-height: 100vh;
+  }
+  header {
+    text-align: center;
+    padding: 32px 16px 8px;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(1.5rem, 4vw, 2.2rem);
+    letter-spacing: .02em;
+  }
+  h1 .accent { color: var(--red); }
+  header p { margin: 8px 0 0; color: var(--muted); }
+
+  .app {
+    display: grid;
+    grid-template-columns: minmax(0, 520px) minmax(0, 340px);
+    gap: 24px;
+    justify-content: center;
+    align-items: start;
+    padding: 24px 16px 48px;
+  }
+  @media (max-width: 860px) {
+    .app { grid-template-columns: minmax(0, 520px); }
+  }
+
+  .stage { display: flex; flex-direction: column; gap: 10px; }
+  .canvas-wrap {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    width: 100%;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: #fff;
+    box-shadow: 0 10px 30px rgba(60, 30, 20, .12), 0 0 0 1px var(--line);
+  }
+  .canvas-wrap.dragover { box-shadow: 0 0 0 4px var(--red); }
+  canvas#view {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: default;
+    outline: none;
+  }
+  canvas#view:focus-visible { box-shadow: inset 0 0 0 3px var(--green); }
+  .empty-label {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    background: rgba(255, 255, 255, .9);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: .9rem;
+    color: var(--muted);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .hint { margin: 0; text-align: center; font-size: .85rem; color: var(--muted); }
+
+  .panel {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: 0 0 0 1px var(--line);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .group { display: flex; flex-direction: column; gap: 8px; }
+  .group-title { font-size: .85rem; font-weight: 700; color: var(--muted); }
+
+  button, .file-btn {
+    font: inherit;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 10px 14px;
+    cursor: pointer;
+    text-align: center;
+    transition: background .15s, transform .05s;
+  }
+  button:hover, .file-btn:hover { background: #faf6f0; }
+  button:active, .file-btn:active { transform: translateY(1px); }
+  button:focus-visible, .file-btn:focus-within { outline: 3px solid var(--green); outline-offset: 2px; }
+  .file-btn {
+    display: block;
+    background: var(--green);
+    border-color: var(--green);
+    color: #fff;
+    font-weight: 700;
+  }
+  .file-btn:hover { background: #276b3f; }
+  .file-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .sub { margin: 0; font-size: .8rem; color: var(--muted); text-align: center; }
+
+  .primary {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+    font-weight: 700;
+    font-size: 1.05rem;
+    padding: 12px 14px;
+  }
+  .primary:hover { background: var(--red-dark); }
+
+  .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+  .swatch {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    padding: 0;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ink); }
+  .styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .styles button { padding: 8px 6px; font-size: .9rem; }
+  .styles button[aria-pressed="true"] { background: #fdeef0; border-color: var(--red); color: var(--red-dark); font-weight: 700; }
+
+  .slider { display: grid; grid-template-columns: 5.5em 1fr; align-items: center; gap: 8px; font-size: .9rem; }
+  input[type="range"] { width: 100%; accent-color: var(--red); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: .9rem; cursor: pointer; }
+  .check input { width: 18px; height: 18px; accent-color: var(--red); }
+  .note { margin: 0; font-size: .78rem; color: var(--muted); line-height: 1.6; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 0; }
+  footer { text-align: center; font-size: .8rem; color: var(--muted); padding: 0 16px 32px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎄 <span class="accent">サンタ帽</span>アイコンメーカー</h1>
+  <p>アイコン画像を選んで、帽子の位置を合わせて保存するだけ。</p>
+</header>
+
+<main class="app">
+  <section class="stage">
+    <div class="canvas-wrap" id="drop">
+      <canvas id="view" width="800" height="800" tabindex="0"
+        aria-label="プレビュー。帽子をドラッグで移動、矢印キーでも動かせます"></canvas>
+      <div class="empty-label" id="emptyLabel">ここに画像をドロップしてね</div>
+    </div>
+    <p class="hint">帽子をドラッグで移動 ／ 右下の ⟳ で回転・拡大 ／ スマホは2本指でピンチ</p>
+  </section>
+
+  <section class="panel">
+    <div class="group">
+      <label class="file-btn">📷 アイコン画像を選ぶ
+        <input type="file" id="file" accept="image/*">
+      </label>
+      <p class="sub">ドラッグ＆ドロップ・貼り付け（Ctrl+V）にも対応</p>
+    </div>
+
+    <hr>
+
+    <div class="group">
+      <span class="group-title">帽子のデザイン</span>
+      <div class="styles" id="styles">
+        <button type="button" data-style="real" aria-pressed="true">リアル</button>
+        <button type="button" data-style="cartoon" aria-pressed="false">イラスト</button>
+        <button type="button" data-style="droopy" aria-pressed="false">ゆるっと</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <span class="group-title">帽子の色</span>
+      <div class="swatches" id="swatches"></div>
+    </div>
+
+    <div class="group">
+      <span class="group-title">帽子の調整</span>
+      <label class="slider">大きさ <input type="range" id="size" min="0.2" max="2.5" step="0.01"></label>
+      <label class="slider">傾き <input type="range" id="rot" min="-180" max="180" step="1"></label>
+      <div class="row">
+        <button type="button" id="flip">↔ 左右反転</button>
+        <button type="button" id="reset">↺ 位置リセット</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <span class="group-title">写真の調整</span>
+      <label class="slider">写真の拡大 <input type="range" id="zoom" min="1" max="3" step="0.01" value="1"></label>
+      <p class="sub" style="text-align:left">拡大すると、帽子以外の場所をドラッグして写真を動かせます</p>
+    </div>
+
+    <div class="group">
+      <label class="check"><input type="checkbox" id="snow"> ❄ 雪を降らせる</label>
+      <label class="check"><input type="checkbox" id="circle" checked> 丸く切り抜かれる範囲を表示</label>
+    </div>
+
+    <hr>
+
+    <button type="button" class="primary" id="download">⬇ PNGで保存</button>
+    <button type="button" id="share" hidden>📤 共有・写真に保存</button>
+    <p class="note">画像はお使いのブラウザの中だけで処理され、どこにも送信されません。保存される画像は 800×800px の正方形です（丸型ガイドは保存されません）。</p>
+  </section>
+</main>
+
+<footer>Merry Christmas 🎅</footer>
+
+<script>
+(() => {
+  const SIZE = 800;
+  const view = document.getElementById('view');
+  const ctx = view.getContext('2d');
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- 帽子 ----------
+  const COLORS = [
+    { name: '赤',     main: '#d62839', dark: '#931524' },
+    { name: '緑',     main: '#2f8f46', dark: '#1a5a2a' },
+    { name: 'ピンク', main: '#ee6c9e', dark: '#b03f6c' },
+    { name: '青',     main: '#3a5fc8', dark: '#1f3480' },
+    { name: '金',     main: '#e0ae2a', dark: '#9a6f0e' },
+    { name: '黒',     main: '#3a3a42', dark: '#121216' },
+  ];
+  const HAT_W = 240, HAT_H = 200;          // SVG viewBox
+  const BASE_W = 500;                      // 大きさ1のときの帽子の幅（キャンバス上px）
+
+  const svgOpen = () =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${HAT_W} ${HAT_H}" width="${HAT_W * 3}" height="${HAT_H * 3}">`;
+
+  // イラスト風：黒い線で縁取った、先が右に折れた帽子
+  function hatCartoonSVG({ main }) {
+    const line = '#3b2a26';
+    const fur = 'M30 152 C 22 140 34 130 46 137 C 54 128 70 129 77 137 C 87 130 101 132 107 141 C 117 134 130 136 135 145 C 147 138 159 140 163 147 C 174 140 188 143 191 150 C 203 146 214 154 211 165 C 217 175 210 186 198 185 C 190 193 175 193 168 187 C 158 193 143 191 137 185 C 127 191 111 191 103 185 C 93 191 77 189 69 183 C 57 187 43 183 39 174 C 27 172 21 160 30 152 Z';
+    return `${svgOpen()}
+<defs><clipPath id="furclip"><path d="${fur}"/></clipPath></defs>
+<g stroke="${line}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M46 152 C 70 104 104 52 146 48 C 178 45 198 68 206 90 L 197 97 C 193 120 193 140 194 160 Z" fill="${main}"/>
+</g>
+<path d="M60 144 C 82 104 110 64 144 58" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>
+<path d="${fur}" fill="#e3e3e6"/>
+<g clip-path="url(#furclip)"><path d="${fur}" fill="#fff" transform="translate(5 -5)"/></g>
+<path d="${fur}" fill="none" stroke="${line}" stroke-width="5" stroke-linejoin="round"/>
+<circle cx="212" cy="98" r="17" fill="#e3e3e6"/>
+<circle cx="215" cy="95" r="14" fill="#fff"/>
+<circle cx="212" cy="98" r="17" fill="none" stroke="${line}" stroke-width="5"/>
+</svg>`;
+  }
+
+  // ゆるっと：横に寝て、先っぽが右下に垂れた帽子
+  function hatDroopySVG({ main }) {
+    const line = '#111';
+    const fur = 'M10 138 C 14 120 30 113 41 117 C 50 104 64 101 75 106 C 85 92 101 88 113 95 C 125 86 141 90 149 101 C 163 99 175 109 177 119 C 191 123 197 137 193 149 C 201 157 200 171 192 178 C 184 185 172 181 170 173 C 166 161 157 152 150 149 C 145 139 134 133 124 135 C 116 127 102 127 96 131 C 86 127 72 131 66 137 C 52 137 40 143 36 151 C 28 161 22 167 16 163 C 8 158 6 146 10 138 Z';
+    return `${svgOpen()}
+<g stroke="${line}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M22 126 C 34 70 92 30 152 36 C 204 42 230 92 226 166 L 194 166 C 192 128 172 104 140 98 Z" fill="${main}"/>
+  <path d="M186 118 C 190 128 193 140 193 150" fill="none"/>
+  <path d="${fur}" fill="#fff"/>
+  <circle cx="214" cy="172" r="18" fill="#fff"/>
+</g>
+</svg>`;
+  }
+
+  function hatSVG(col) {
+    if (hatStyle === 'cartoon') return hatCartoonSVG(col);
+    if (hatStyle === 'droopy') return hatDroopySVG(col);
+    return hatRealSVG(col);
+  }
+
+  function hatRealSVG({ main, dark }) {
+    let fluff = '';
+    for (let x = 32; x <= 208; x += 16) {
+      fluff += `<circle cx="${x}" cy="${148 + (x % 32 ? 2 : -1)}" r="11"/>`;
+      fluff += `<circle cx="${x + 8}" cy="${184 + (x % 32 ? -1 : 2)}" r="10"/>`;
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${HAT_W} ${HAT_H}" width="${HAT_W * 3}" height="${HAT_H * 3}">
+<defs>
+  <linearGradient id="body" x1="0" y1="0" x2="1" y2="0.25">
+    <stop offset="0" stop-color="${dark}"/>
+    <stop offset="0.4" stop-color="${main}"/>
+    <stop offset="0.75" stop-color="${main}"/>
+    <stop offset="1" stop-color="${dark}"/>
+  </linearGradient>
+  <linearGradient id="flap" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="${main}"/>
+    <stop offset="1" stop-color="${dark}"/>
+  </linearGradient>
+  <linearGradient id="fur" gradientUnits="userSpaceOnUse" x1="0" y1="136" x2="0" y2="196">
+    <stop offset="0" stop-color="#ffffff"/>
+    <stop offset="0.6" stop-color="#f3f3f6"/>
+    <stop offset="1" stop-color="#d3d7e0"/>
+  </linearGradient>
+  <radialGradient id="pom" cx="0.38" cy="0.32" r="0.75">
+    <stop offset="0" stop-color="#ffffff"/>
+    <stop offset="0.65" stop-color="#f0f1f5"/>
+    <stop offset="1" stop-color="#c9cdd8"/>
+  </radialGradient>
+</defs>
+<path d="M34 164 C 40 104 78 44 136 32 C 178 24 208 46 216 96 C 204 80 188 74 172 78 C 188 106 198 136 206 164 Z" fill="url(#body)"/>
+<path d="M136 32 C 178 24 208 46 216 96 C 204 80 188 74 172 78 C 166 60 154 44 136 32 Z" fill="url(#flap)" opacity="0.9"/>
+<path d="M66 150 C 74 104 100 64 136 46" stroke="#fff" stroke-opacity="0.22" stroke-width="9" fill="none" stroke-linecap="round"/>
+<rect x="32" y="136" width="176" height="14" rx="7" fill="#000" opacity="0.18"/>
+<g fill="url(#fur)">
+  <rect x="20" y="142" width="200" height="46" rx="23"/>
+  ${fluff}
+</g>
+<path d="M40 178 Q 120 188 200 178" stroke="#c3c8d2" stroke-opacity="0.35" stroke-width="3" fill="none" stroke-linecap="round"/>
+<circle cx="214" cy="104" r="22" fill="url(#pom)"/>
+<circle cx="207" cy="96" r="5" fill="#fff" opacity="0.9"/>
+</svg>`;
+  }
+
+  let colorIndex = 0;
+  let hatStyle = 'real';
+  let hatImg = new Image();
+  function loadHat() {
+    const img = new Image();
+    img.onload = () => { hatImg = img; render(); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(hatSVG(COLORS[colorIndex]));
+  }
+
+  const DEFAULT_HAT = { x: 430, y: 170, s: 1, rot: -12 * Math.PI / 180, flip: false };
+  const hat = { ...DEFAULT_HAT };
+  const hatSize = () => ({ w: BASE_W * hat.s, h: BASE_W * hat.s * HAT_H / HAT_W });
+
+  // ---------- 写真 ----------
+  let photo = null;
+  const ph = { zoom: 1, ox: 0, oy: 0 };
+
+  function photoRect() {
+    const base = Math.max(SIZE / photo.width, SIZE / photo.height) * ph.zoom;
+    const w = photo.width * base, h = photo.height * base;
+    const mx = (w - SIZE) / 2, my = (h - SIZE) / 2;
+    ph.ox = Math.max(-mx, Math.min(mx, ph.ox));
+    ph.oy = Math.max(-my, Math.min(my, ph.oy));
+    return { x: (SIZE - w) / 2 + ph.ox, y: (SIZE - h) / 2 + ph.oy, w, h };
+  }
+
+  function drawPlaceholder(c) {
+    const g = c.createLinearGradient(0, 0, SIZE, SIZE);
+    g.addColorStop(0, '#a8d8f0');
+    g.addColorStop(1, '#d9c8f5');
+    c.fillStyle = g;
+    c.fillRect(0, 0, SIZE, SIZE);
+    // 体
+    c.fillStyle = '#5b7fd1';
+    c.beginPath();
+    c.ellipse(400, 900, 330, 260, 0, 0, Math.PI * 2);
+    c.fill();
+    // 顔
+    c.fillStyle = '#ffdcb8';
+    c.beginPath();
+    c.arc(400, 450, 210, 0, Math.PI * 2);
+    c.fill();
+    // 目
+    c.fillStyle = '#3a2c28';
+    for (const ex of [325, 475]) {
+      c.beginPath();
+      c.ellipse(ex, 450, 18, 26, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+    // ほっぺ
+    c.fillStyle = 'rgba(255, 120, 130, .35)';
+    for (const ex of [290, 510]) {
+      c.beginPath();
+      c.ellipse(ex, 510, 34, 20, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+    // 口
+    c.strokeStyle = '#3a2c28';
+    c.lineWidth = 10;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.arc(400, 515, 42, 0.15 * Math.PI, 0.85 * Math.PI);
+    c.stroke();
+  }
+
+  // ---------- 雪 ----------
+  const flakes = (() => {
+    let seed = 20261225;
+    const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+    return Array.from({ length: 90 }, () => ({
+      x: rnd() * SIZE, y: rnd() * SIZE, r: 2 + rnd() * 7, a: 0.55 + rnd() * 0.45,
+    }));
+  })();
+  function drawSnow(c) {
+    for (const f of flakes) {
+      c.fillStyle = `rgba(255,255,255,${f.a})`;
+      c.beginPath();
+      c.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+
+  // ---------- 描画 ----------
+  function handleRadius() {
+    return 15 * SIZE / view.getBoundingClientRect().width;
+  }
+  function handlePos() {
+    const { w, h } = hatSize();
+    const lx = w / 2, ly = h / 2;
+    const cos = Math.cos(hat.rot), sin = Math.sin(hat.rot);
+    return { x: hat.x + lx * cos - ly * sin, y: hat.y + lx * sin + ly * cos };
+  }
+
+  function render(c = ctx, ui = true) {
+    c.clearRect(0, 0, SIZE, SIZE);
+    if (photo) {
+      const r = photoRect();
+      c.drawImage(photo, r.x, r.y, r.w, r.h);
+    } else {
+      drawPlaceholder(c);
+    }
+    if ($('snow').checked) drawSnow(c);
+
+    const { w, h } = hatSize();
+    c.save();
+    c.translate(hat.x, hat.y);
+    c.rotate(hat.rot);
+    c.scale(hat.flip ? -1 : 1, 1);
+    c.shadowColor = 'rgba(0,0,0,.25)';
+    c.shadowBlur = 18;
+    c.shadowOffsetY = 6;
+    if (hatImg.complete && hatImg.naturalWidth) c.drawImage(hatImg, -w / 2, -h / 2, w, h);
+    c.restore();
+
+    if (!ui) return;
+
+    if ($('circle').checked) {
+      c.save();
+      c.fillStyle = 'rgba(20, 20, 30, .45)';
+      c.beginPath();
+      c.rect(0, 0, SIZE, SIZE);
+      c.arc(SIZE / 2, SIZE / 2, SIZE / 2, 0, Math.PI * 2, true);
+      c.fill('evenodd');
+      c.restore();
+    }
+
+    if (showHandles) {
+      const k = SIZE / view.getBoundingClientRect().width;
+      c.save();
+      c.translate(hat.x, hat.y);
+      c.rotate(hat.rot);
+      c.setLineDash([8 * k, 6 * k]);
+      c.lineWidth = 2 * k;
+      c.strokeStyle = 'rgba(255,255,255,.9)';
+      c.strokeRect(-w / 2, -h / 2, w, h);
+      c.restore();
+
+      const hp = handlePos(), r = handleRadius();
+      c.save();
+      c.fillStyle = '#fff';
+      c.strokeStyle = '#c8283a';
+      c.lineWidth = 3 * k;
+      c.beginPath();
+      c.arc(hp.x, hp.y, r, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#c8283a';
+      c.font = `bold ${r * 1.3}px system-ui, sans-serif`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('⟳', hp.x, hp.y + r * 0.05);
+      c.restore();
+    }
+  }
+
+  // ---------- UI 同期 ----------
+  const normAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  function syncInputs() {
+    $('size').value = hat.s;
+    $('rot').value = Math.round(normAngle(hat.rot) * 180 / Math.PI);
+    $('zoom').value = ph.zoom;
+  }
+  function update() { syncInputs(); render(); }
+
+  // 色の選択肢
+  COLORS.forEach((col, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch';
+    b.style.background = `linear-gradient(135deg, ${col.main}, ${col.dark})`;
+    b.setAttribute('aria-label', col.name);
+    b.title = col.name;
+    b.setAttribute('aria-pressed', i === colorIndex);
+    b.addEventListener('click', () => {
+      colorIndex = i;
+      document.querySelectorAll('.swatch').forEach((s, j) => s.setAttribute('aria-pressed', j === i));
+      loadHat();
+    });
+    $('swatches').appendChild(b);
+  });
+
+  document.querySelectorAll('#styles button').forEach((b) => {
+    b.addEventListener('click', () => {
+      hatStyle = b.dataset.style;
+      document.querySelectorAll('#styles button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      loadHat();
+    });
+  });
+
+  $('size').addEventListener('input', (e) => { hat.s = +e.target.value; render(); });
+  $('rot').addEventListener('input', (e) => { hat.rot = +e.target.value * Math.PI / 180; render(); });
+  $('zoom').addEventListener('input', (e) => { ph.zoom = +e.target.value; render(); });
+  $('flip').addEventListener('click', () => { hat.flip = !hat.flip; hat.rot = -hat.rot; update(); });
+  $('reset').addEventListener('click', () => { Object.assign(hat, DEFAULT_HAT); update(); });
+  $('snow').addEventListener('change', () => render());
+  $('circle').addEventListener('change', () => render());
+
+  // ---------- 画像の読み込み ----------
+  function loadFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      photo = img;
+      ph.zoom = 1; ph.ox = 0; ph.oy = 0;
+      $('emptyLabel').hidden = true;
+      update();
+    };
+    img.onerror = () => alert('この画像は読み込めませんでした。PNG / JPEG / WebP などをお試しください。');
+    img.src = url;
+  }
+  $('file').addEventListener('change', (e) => { loadFile(e.target.files[0]); e.target.value = ''; });
+
+  const drop = $('drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('dragover'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('dragover'); }));
+  drop.addEventListener('drop', (e) => loadFile(e.dataTransfer.files[0]));
+  window.addEventListener('paste', (e) => {
+    const item = [...(e.clipboardData?.items || [])].find((it) => it.type.startsWith('image/'));
+    if (item) loadFile(item.getAsFile());
+  });
+
+  // ---------- ポインター操作 ----------
+  let showHandles = true;
+  const pointers = new Map();
+  let mode = null, start = null, pinch = null;
+
+  function toCanvas(e) {
+    const r = view.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * SIZE / r.width, y: (e.clientY - r.top) * SIZE / r.height };
+  }
+  function hitHandle(p) {
+    const hp = handlePos();
+    return Math.hypot(p.x - hp.x, p.y - hp.y) <= handleRadius() * 1.6;
+  }
+  function hitHat(p) {
+    const { w, h } = hatSize();
+    const dx = p.x - hat.x, dy = p.y - hat.y;
+    const cos = Math.cos(-hat.rot), sin = Math.sin(-hat.rot);
+    const lx = dx * cos - dy * sin, ly = dx * sin + dy * cos;
+    return Math.abs(lx) <= w / 2 && Math.abs(ly) <= h / 2;
+  }
+
+  view.addEventListener('pointerdown', (e) => {
+    view.setPointerCapture(e.pointerId);
+    const p = toCanvas(e);
+    pointers.set(e.pointerId, p);
+    showHandles = true;
+
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = { d: Math.hypot(b.x - a.x, b.y - a.y), ang: Math.atan2(b.y - a.y, b.x - a.x), s: hat.s, rot: hat.rot };
+      mode = null;
+      return;
+    }
+    if (hitHandle(p)) {
+      const { w, h } = hatSize();
+      mode = 'handle';
+      start = { r0: Math.hypot(w / 2, h / 2) / hat.s, a0: Math.atan2(h / 2, w / 2) };
+    } else if (hitHat(p)) {
+      mode = 'move';
+      start = { px: p.x, py: p.y, x: hat.x, y: hat.y };
+    } else if (photo && ph.zoom > 1) {
+      mode = 'pan';
+      start = { px: p.x, py: p.y, ox: ph.ox, oy: ph.oy };
+    } else {
+      mode = null;
+    }
+    render();
+  });
+
+  view.addEventListener('pointermove', (e) => {
+    const p = toCanvas(e);
+    if (!pointers.has(e.pointerId)) {
+      // ホバー時のカーソル
+      view.style.cursor = hitHandle(p) ? 'grab' : hitHat(p) ? 'move' : (photo && ph.zoom > 1 ? 'grab' : 'default');
+      return;
+    }
+    pointers.set(e.pointerId, p);
+
+    if (pinch && pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(b.x - a.x, b.y - a.y);
+      const ang = Math.atan2(b.y - a.y, b.x - a.x);
+      hat.s = Math.max(0.2, Math.min(2.5, pinch.s * d / pinch.d));
+      hat.rot = pinch.rot + (ang - pinch.ang);
+      return update();
+    }
+    if (mode === 'move') {
+      hat.x = start.x + (p.x - start.px);
+      hat.y = start.y + (p.y - start.py);
+    } else if (mode === 'handle') {
+      const dx = p.x - hat.x, dy = p.y - hat.y;
+      hat.s = Math.max(0.2, Math.min(2.5, Math.hypot(dx, dy) / start.r0));
+      hat.rot = Math.atan2(dy, dx) - start.a0;
+    } else if (mode === 'pan') {
+      ph.ox = start.ox + (p.x - start.px);
+      ph.oy = start.oy + (p.y - start.py);
+    } else {
+      return;
+    }
+    update();
+  });
+
+  function endPointer(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (pointers.size === 0) mode = null;
+  }
+  view.addEventListener('pointerup', endPointer);
+  view.addEventListener('pointercancel', endPointer);
+
+  view.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    hat.s = Math.max(0.2, Math.min(2.5, hat.s * Math.exp(-e.deltaY * 0.0015)));
+    update();
+  }, { passive: false });
+
+  view.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 20 : 5;
+    const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (moves[e.key]) {
+      e.preventDefault();
+      hat.x += moves[e.key][0];
+      hat.y += moves[e.key][1];
+      update();
+    }
+  });
+
+  window.addEventListener('resize', () => render());
+
+  // ---------- 書き出し ----------
+  function exportBlob() {
+    const out = document.createElement('canvas');
+    out.width = out.height = SIZE;
+    render(out.getContext('2d'), false);
+    return new Promise((resolve) => out.toBlob(resolve, 'image/png'));
+  }
+
+  $('download').addEventListener('click', async () => {
+    const blob = await exportBlob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'santa-icon.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+
+  // スマホ向け：共有シートから写真アプリに保存できるように
+  try {
+    const testFile = new File([''], 'santa-icon.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [testFile] })) {
+      $('share').hidden = false;
+      $('share').addEventListener('click', async () => {
+        const blob = await exportBlob();
+        const file = new File([blob], 'santa-icon.png', { type: 'image/png' });
+        try { await navigator.share({ files: [file], title: 'サンタ帽アイコン' }); } catch (_) {}
+      });
+    }
+  } catch (_) {}
+
+  syncInputs();
+  loadHat();
+})();
+</script>
+</body>
+</html>
