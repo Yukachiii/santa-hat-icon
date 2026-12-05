@@ -99,6 +99,7 @@
     white-space: nowrap;
   }
   .hint { margin: 0; text-align: center; font-size: .85rem; color: var(--muted); }
+  .hint span { display: inline-block; }
 
   .panel {
     background: var(--card);
@@ -172,6 +173,9 @@
   .styles button { padding: 8px 6px; font-size: .9rem; }
   .styles button[aria-pressed="true"] { background: #fdeef0; border-color: var(--red); color: var(--red-dark); font-weight: 700; }
 
+  button:disabled, input:disabled { opacity: .45; cursor: not-allowed; }
+  button:disabled:hover { background: #fff; }
+  button:disabled:active { transform: none; }
   .slider { display: grid; grid-template-columns: 5.5em 1fr; align-items: center; gap: 8px; font-size: .9rem; }
   input[type="range"] { width: 100%; accent-color: var(--red); }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -195,7 +199,8 @@
         aria-label="プレビュー。帽子をドラッグで移動、矢印キーでも動かせます"></canvas>
       <div class="empty-label" id="emptyLabel">ここに画像をドロップしてね</div>
     </div>
-    <p class="hint">帽子をドラッグで移動 ／ 右下の ⟳ で回転・拡大 ／ スマホは2本指でピンチ</p>
+    <p class="hint"><span>帽子：ドラッグで移動</span> ／ <span>右下の ⟳ で回転・拡大</span> ／ <span>帽子の上でピンチ</span><br>
+      <span>写真：帽子の外をドラッグで移動</span> ／ <span>ホイール・ピンチで拡大縮小</span></p>
   </section>
 
   <section class="panel">
@@ -234,8 +239,12 @@
 
     <div class="group">
       <span class="group-title">写真の調整</span>
-      <label class="slider">写真の拡大 <input type="range" id="zoom" min="1" max="3" step="0.01" value="1"></label>
-      <p class="sub" style="text-align:left">拡大すると、帽子以外の場所をドラッグして写真を動かせます</p>
+      <label class="slider">拡大縮小 <input type="range" id="zoom" min="-1" max="1" step="0.01" value="0" disabled></label>
+      <div class="row">
+        <button type="button" id="fit" disabled>全体を表示</button>
+        <button type="button" id="photoReset" disabled>↺ リセット</button>
+      </div>
+      <p class="sub" style="text-align:left">帽子の外をドラッグで写真を移動できます。縮小してできた余白は白になります</p>
     </div>
 
     <div class="group">
@@ -374,15 +383,31 @@
 
   // ---------- 写真 ----------
   let photo = null;
+  // zoom 1 = キャンバスをちょうど覆う大きさ。1未満に縮小すると余白ができる
+  const ZOOM_MIN = 1 / 4, ZOOM_MAX = 4;
   const ph = { zoom: 1, ox: 0, oy: 0 };
 
   function photoRect() {
     const base = Math.max(SIZE / photo.width, SIZE / photo.height) * ph.zoom;
     const w = photo.width * base, h = photo.height * base;
-    const mx = (w - SIZE) / 2, my = (h - SIZE) / 2;
+    // 大きいときは端が見えない範囲、小さいときははみ出さない範囲で動かせる
+    const mx = Math.abs(w - SIZE) / 2, my = Math.abs(h - SIZE) / 2;
     ph.ox = Math.max(-mx, Math.min(mx, ph.ox));
     ph.oy = Math.max(-my, Math.min(my, ph.oy));
     return { x: (SIZE - w) / 2 + ph.ox, y: (SIZE - h) / 2 + ph.oy, w, h };
+  }
+  function photoMovable() {
+    if (!photo) return false;
+    const r = photoRect();
+    return Math.abs(r.w - SIZE) > 0.5 || Math.abs(r.h - SIZE) > 0.5;
+  }
+  // (ax, ay) の位置にある写真の点を動かさずに拡大縮小する
+  function setPhotoZoom(z, ax = SIZE / 2, ay = SIZE / 2) {
+    z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+    const k = z / ph.zoom;
+    ph.ox = (ax - SIZE / 2) * (1 - k) + ph.ox * k;
+    ph.oy = (ay - SIZE / 2) * (1 - k) + ph.oy * k;
+    ph.zoom = z;
   }
 
   function drawPlaceholder(c) {
@@ -482,6 +507,10 @@
     c.clearRect(0, 0, SIZE, SIZE);
     if (photo) {
       const r = photoRect();
+      if (r.x > 0.5 || r.y > 0.5 || r.x + r.w < SIZE - 0.5 || r.y + r.h < SIZE - 0.5) {
+        c.fillStyle = '#fff';
+        c.fillRect(0, 0, SIZE, SIZE);
+      }
       c.drawImage(photo, r.x, r.y, r.w, r.h);
     } else {
       drawPlaceholder(c);
@@ -547,7 +576,8 @@
   function syncInputs() {
     $('size').value = hat.s;
     $('rot').value = Math.round(normAngle(hat.rot) * 180 / Math.PI);
-    $('zoom').value = ph.zoom;
+    $('zoom').value = Math.log(ph.zoom) / Math.log(ZOOM_MAX);
+    $('zoom').setAttribute('aria-valuetext', `${Math.round(ph.zoom * 100)}%`);
   }
   function update() { syncInputs(); render(); }
 
@@ -578,7 +608,18 @@
 
   $('size').addEventListener('input', (e) => { hat.s = +e.target.value; render(); });
   $('rot').addEventListener('input', (e) => { hat.rot = +e.target.value * Math.PI / 180; render(); });
-  $('zoom').addEventListener('input', (e) => { ph.zoom = +e.target.value; render(); });
+  $('zoom').addEventListener('input', (e) => {
+    setPhotoZoom(Math.pow(ZOOM_MAX, +e.target.value));
+    e.target.setAttribute('aria-valuetext', `${Math.round(ph.zoom * 100)}%`);
+    render();
+  });
+  $('fit').addEventListener('click', () => {
+    if (!photo) return;
+    ph.zoom = Math.max(ZOOM_MIN, Math.min(photo.width, photo.height) / Math.max(photo.width, photo.height));
+    ph.ox = 0; ph.oy = 0;
+    update();
+  });
+  $('photoReset').addEventListener('click', () => { ph.zoom = 1; ph.ox = 0; ph.oy = 0; update(); });
   $('flip').addEventListener('click', () => { hat.flip = !hat.flip; hat.rot = -hat.rot; update(); });
   $('reset').addEventListener('click', () => { Object.assign(hat, DEFAULT_HAT); update(); });
   $('snow').addEventListener('change', () => render());
@@ -593,6 +634,7 @@
       photo = img;
       ph.zoom = 1; ph.ox = 0; ph.oy = 0;
       $('emptyLabel').hidden = true;
+      ['zoom', 'fit', 'photoReset'].forEach((id) => { $(id).disabled = false; });
       update();
     };
     img.onerror = () => alert('この画像は読み込めませんでした。PNG / JPEG / WebP などをお試しください。');
@@ -638,7 +680,15 @@
 
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
-      pinch = { d: Math.hypot(b.x - a.x, b.y - a.y), ang: Math.atan2(b.y - a.y, b.x - a.x), s: hat.s, rot: hat.rot };
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      // 1本目が帽子に触れていたか、2本の真ん中が帽子の上なら帽子、それ以外は写真
+      const onHat = !photo || mode === 'move' || mode === 'handle' || hitHat(mid) || hitHandle(mid);
+      pinch = {
+        target: onHat ? 'hat' : 'photo',
+        d: Math.hypot(b.x - a.x, b.y - a.y), ang: Math.atan2(b.y - a.y, b.x - a.x),
+        s: hat.s, rot: hat.rot,
+        zoom: ph.zoom, ox: ph.ox, oy: ph.oy, mx: mid.x, my: mid.y,
+      };
       mode = null;
       return;
     }
@@ -649,7 +699,7 @@
     } else if (hitHat(p)) {
       mode = 'move';
       start = { px: p.x, py: p.y, x: hat.x, y: hat.y };
-    } else if (photo && ph.zoom > 1) {
+    } else if (photo) {
       mode = 'pan';
       start = { px: p.x, py: p.y, ox: ph.ox, oy: ph.oy };
     } else {
@@ -662,7 +712,7 @@
     const p = toCanvas(e);
     if (!pointers.has(e.pointerId)) {
       // ホバー時のカーソル
-      view.style.cursor = hitHandle(p) ? 'grab' : hitHat(p) ? 'move' : (photo && ph.zoom > 1 ? 'grab' : 'default');
+      view.style.cursor = hitHandle(p) ? 'grab' : hitHat(p) ? 'move' : (photoMovable() ? 'grab' : 'default');
       return;
     }
     pointers.set(e.pointerId, p);
@@ -670,6 +720,14 @@
     if (pinch && pointers.size >= 2) {
       const [a, b] = [...pointers.values()];
       const d = Math.hypot(b.x - a.x, b.y - a.y);
+      if (pinch.target === 'photo') {
+        // 開始時の状態から、指の真ん中を基準に拡大縮小し、真ん中の移動ぶんずらす
+        Object.assign(ph, { zoom: pinch.zoom, ox: pinch.ox, oy: pinch.oy });
+        setPhotoZoom(pinch.zoom * d / pinch.d, pinch.mx, pinch.my);
+        ph.ox += (a.x + b.x) / 2 - pinch.mx;
+        ph.oy += (a.y + b.y) / 2 - pinch.my;
+        return update();
+      }
       const ang = Math.atan2(b.y - a.y, b.x - a.x);
       hat.s = Math.max(0.2, Math.min(2.5, pinch.s * d / pinch.d));
       hat.rot = pinch.rot + (ang - pinch.ang);
@@ -701,7 +759,13 @@
 
   view.addEventListener('wheel', (e) => {
     e.preventDefault();
-    hat.s = Math.max(0.2, Math.min(2.5, hat.s * Math.exp(-e.deltaY * 0.0015)));
+    const p = toCanvas(e);
+    const f = Math.exp(-e.deltaY * 0.0015);
+    if (photo && !hitHat(p) && !hitHandle(p)) {
+      setPhotoZoom(ph.zoom * f, p.x, p.y);   // 帽子の外：カーソル位置を中心に写真を拡大縮小
+    } else {
+      hat.s = Math.max(0.2, Math.min(2.5, hat.s * f));
+    }
     update();
   }, { passive: false });
 
